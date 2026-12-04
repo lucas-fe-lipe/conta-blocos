@@ -431,7 +431,7 @@
   }
   const NOMES_NIVEIS = {
     1: "Soma e Subtracao", 2: "Acumulativo", 3: "Caixa e Dezena", 4: "Tabuada",
-    5: "Tabuada 2", 6: "Contra o Tempo", 7: "Desafio Final",
+    5: "Mult. e Divisao", 6: "Contra o Tempo", 7: "Desafio Final",
   };
   // Nível escolhido: exatamente 1 bloco (de 1 a 7), na dezena ou na unidade; senão 0
   function nivelLido() {

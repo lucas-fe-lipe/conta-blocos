@@ -2,7 +2,7 @@
    Estratégia "rede primeiro": com internet, sempre busca a versão mais nova;
    sem internet, usa a cópia guardada. Ao publicar uma versão nova, troque o
    número em CACHE (ex.: v2 -> v3) para limpar o cache antigo. */
-const CACHE = "conta-blocos-v5";
+const CACHE = "conta-blocos-v6";
 const ARQUIVOS = [
   "./",
   "index.html",
@@ -18,7 +18,7 @@ const ARQUIVOS = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -33,7 +33,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: "no-cache" })   // sempre confirma com o servidor (ignora cópia velha do navegador)
       .then((resp) => {
         const copia = resp.clone();
         caches.open(CACHE).then((c) => c.put(req, copia));
