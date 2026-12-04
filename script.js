@@ -12,7 +12,7 @@
   /* ---------- Ajuste de escala ----------
      Só a área útil do desenho é exibida (X0,Y0,LARG,ALT) e ela é ajustada para
      caber na largura E na altura da tela, sem precisar rolar. */
-  const X0 = 10, Y0 = 35, LARG = 1060, ALT = 600;
+  const X0 = 58, Y0 = 42, LARG = 1010, ALT = 590;
   const barraEl = document.getElementById("barra");
   const avisoEl = document.getElementById("dica-girar");
 
@@ -20,7 +20,7 @@
     const larg = document.documentElement.clientWidth;
     const altTela = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     const alt = altTela - barraEl.offsetHeight - avisoEl.offsetHeight - 6;
-    escala = Math.max(0.2, Math.min((larg - 8) / LARG, alt / ALT, 1.2));
+    escala = Math.max(0.2, Math.min((larg - 8) / LARG, alt / ALT, 3));
     stage.style.transform = `scale(${escala}) translate(${-X0}px, ${-Y0}px)`;
     viewport.style.width = `${LARG * escala}px`;
     viewport.style.height = `${ALT * escala}px`;
@@ -117,6 +117,8 @@
     "√": ["00011", "00010", "00010", "00010", "00010", "10010", "01010", "00110"],
     "³": ["01100", "00010", "00100", "00010", "01100", "00000", "00000", "00000"],
     "₅": ["00000", "00000", "00000", "01110", "01000", "01110", "00010", "01110"],
+    "₂": ["00000", "00000", "00000", "01100", "10010", "00100", "01000", "11110"],
+    "₃": ["00000", "00000", "00000", "11100", "00010", "01100", "00010", "11100"],
     "°": ["01100", "10010", "10010", "01100", "00000", "00000", "00000", "00000"],
   };
   const svgGlifo = {};
@@ -203,11 +205,6 @@
     mostrarDado(1, d2);
   }
   setDados(0, 0);
-
-  /* ---------- Chave de legendas ---------- */
-  document.getElementById("chk-legendas").addEventListener("change", (e) => {
-    document.body.classList.toggle("legendas", e.target.checked);
-  });
 
   /* ---------- Liga/Desliga ---------- */
   const chave = document.getElementById("chave");
@@ -372,6 +369,8 @@
     botoes,                    // botoes.rolar === true enquanto pressionado
     leitor: {
       valor: valorLido,
+      // blocos em cada leitor: [dezena, unidade] (null = vazio)
+      blocos: () => [encaixes[0] ? encaixes[0].numero : null, encaixes[1] ? encaixes[1].numero : null],
       limpar: limparLeitores,
       modoSoma: (on) => { modoSoma = !!on; atualizarLeitura(); },
     },

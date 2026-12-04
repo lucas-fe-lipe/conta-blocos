@@ -49,7 +49,7 @@ body {
 }
 #chave.ligada i { transform: skewY(35deg); }
 #dica-ligar {
-  left: 12px; top: 132px; white-space: nowrap; font-size: 15px; color: #4472c4; font-weight: 600;
+  left: 62px; top: 205px; width: 76px; text-align: right; font-size: 14px; line-height: 1.2; color: #4472c4; font-weight: 600;
   animation: pisca 1.2s infinite;
 }
 body.ligado #dica-ligar { display: none; }
@@ -143,38 +143,15 @@ body:not(.ligado) #lcd b { background: rgba(0,0,0,.25); }
 }
 
 
-/* ---------- Chave de legendas ---------- */
+/* ---------- Barra de instruções ---------- */
 #barra {
-  height: 44px; display: flex; align-items: center; gap: 12px;
+  height: 38px; display: flex; align-items: center; gap: 12px;
   padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
-}
-#legendas-chave {
-  position: relative; flex: none;
-  display: flex; align-items: center; gap: 8px;
-  font-size: 14px; font-weight: 600; cursor: pointer; user-select: none;
-  background: rgba(255,255,255,.85); padding: 5px 10px 5px 6px; border-radius: 20px;
-  border: 1px solid #c7cfdd;
 }
 #dica-jogo {
   flex: 1; min-width: 0; font-size: 14px; line-height: 1.2; color: #334;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-#legendas-chave input { position: absolute; opacity: 0; width: 0; height: 0; }
-#legendas-chave .trilho {
-  position: relative; width: 38px; height: 20px; border-radius: 10px;
-  background: #b5bdcc; transition: background .15s;
-}
-#legendas-chave .trilho i {
-  position: absolute; left: 2px; top: 2px; width: 16px; height: 16px;
-  border-radius: 50%; background: #fff; transition: transform .15s;
-}
-#chk-legendas:checked + .trilho { background: #4472c4; }
-#chk-legendas:checked + .trilho i { transform: translateX(18px); }
-#chk-legendas:focus-visible + .trilho { outline: 2px solid #1d2b4f; outline-offset: 2px; }
-
-/* legendas começam escondidas */
-body:not(.legendas) .legenda { display: none; }
-
 /* ---------- Feche a Caixa: blocos somados ---------- */
 #sinal-mais {
   left: 832px; top: 395px; width: 40px; height: 60px;

@@ -90,6 +90,7 @@
   let dadoMin, dadoMax, dado2Min, dado2Max;
   let dado1, dado2, dezenaBase, divBase, valInicial, valSecundaria, respostaCerta;
   let questao, acertos, erros, caixaDisp;
+  let somasInvalidas = new Set();
   let previewAtivo = false;
 
   function resetarEstado() {
@@ -98,7 +99,7 @@
     dadoMin = 0; dadoMax = 5; dado2Min = null; dado2Max = null;
     dado1 = 0; dado2 = 0; dezenaBase = 10; divBase = 1;
     valInicial = 0; valSecundaria = 0; respostaCerta = 0;
-    questao = 0; acertos = 0; erros = 0; caixaDisp = [];
+    questao = 0; acertos = 0; erros = 0; caixaDisp = []; somasInvalidas = new Set();
     previewAtivo = false;
   }
   resetarEstado();
@@ -106,36 +107,41 @@
   /* ------------------------------------------------------------------
      Saída: LCD
      ------------------------------------------------------------------ */
+  // No LCD, * e / aparecem como os caracteres especiais × e ÷ (matriz 5x8 pixels)
+  const SIM = { "+": "+", "-": "-", "*": "×", "/": "÷", "?": "?", "": "" };
+  const sim = (o) => (o in SIM ? SIM[o] : o);
   const printLcd = (l1, l2 = "") => lcd.print(l1, l2);
   const atualizarLinha1 = (t) => lcd.linha1(t);
   const TEXTO_DESLIGADO = "Clique na chave à esquerda do aparelho para ligar.";
   const dica = (t) => { dicaEl.textContent = t; };
 
   function formatarLinhaRole() {
-    if (nivel === "1") return `  ${operacao}   = `;
-    if (nivel === "2") return `${valInicial} ${operacao}   = `;
+    if (nivel === "1") return `  ${sim(operacao)}   = `;
+    if (nivel === "2") return `${valInicial} ${sim(operacao)}   = `;
     if (nivel === "3") {
       if (modo === "CAIXA") return "  +   = ";
       if (modo === "DEZENA") return `   +   = ${valSecundaria}`;
     }
     if (nivel === "4") {
-      if (operacao === "*") return "  *   = ";
-      if (operacao === "/") return `${valInicial} /   = `;
+      if (operacao === "*") return "  ×   = ";
+      if (operacao === "/") return `${valInicial} ÷   = `;
     }
+    if (nivel === "5") return `${valInicial} ${sim(operacao)}   = `;
     return "";
   }
 
   function formatarLinhaRolando(d1, d2) {
-    if (nivel === "1") return `${d1} ${operacao} ${d2} = `;
-    if (nivel === "2") return `${valInicial} ${operacao} ${d1 + d2} = `;
+    if (nivel === "1") return `${d1} ${sim(operacao)} ${d2} = `;
+    if (nivel === "2") return `${valInicial} ${sim(operacao)} ${d1 + d2} = `;
     if (nivel === "3") {
       if (modo === "CAIXA") return `${d1} + ${d2} = `;
       if (modo === "DEZENA") return `${dezenaBase + d1 + d2} +   = ${valSecundaria}`;
     }
     if (nivel === "4") {
-      if (operacao === "*") return `${d1} * ${d2} = `;
-      if (operacao === "/") return `${valInicial} / ${d1 + d2} = `;
+      if (operacao === "*") return `${d1} × ${d2} = `;
+      if (operacao === "/") return `${valInicial} ÷ ${d1 + d2} = `;
     }
+    if (nivel === "5") return `${valInicial} ${sim(operacao)} ${d1 + d2} = `;
     return "";
   }
 
@@ -161,7 +167,7 @@
     if (nivel === "3" && modo === "DEZENA") {
       return v === null ? `${valInicial} +   = ${valSecundaria}` : `${valInicial} + ${v} = ${valSecundaria}`;
     }
-    return `${valInicial} ${operacao} ${valSecundaria} = ${v === null ? "" : v}`;
+    return `${valInicial} ${sim(operacao)} ${valSecundaria} = ${v === null ? "" : v}`;
   }
 
   // Feche a Caixa: mostra o "+" entre os leitores e soma os blocos na leitura
@@ -192,16 +198,25 @@
      Regras auxiliares
      ------------------------------------------------------------------ */
   function rolarOperacao() {
-    const opcoes = nivel === "4" ? ["*", "/"] : ["+", "-"];
+    const opcoes = nivel === "4" || nivel === "5" ? ["*", "/"] : ["+", "-"];
     return opcoes[ticksUs() % 2];
   }
 
+  // Níveis 4 e 5 (tabuada e números maiores)
+  const nivelMult = () => nivel === "4" || nivel === "5";
+
+  // Nível 5: dividendos de 4 a 100 que têm algum divisor de 2 a 14 com resultado exato (>= 2)
+  const divisoresN5 = (n) => { const r = []; for (let d = 2; d <= 14; d++) if (n % d === 0 && n / d >= 2) r.push(d); return r; };
+  const DIVIDENDOS_N5 = []; for (let n = 4; n <= 100; n++) if (divisoresN5(n).length) DIVIDENDOS_N5.push(n);
+
   function prepararNovaRodada() {
     if (modo === "MISTO") {
-      if (nivel === "4") {
+      if (nivelMult()) {
         operacao = rolarOperacao();
-        if (operacao === "*") { dadoMin = 0; dadoMax = 7; dado2Min = null; dado2Max = null; }
-        else { dadoMin = 0; dadoMax = 5; dado2Min = 1; dado2Max = 5; }
+        if (nivel === "4") {
+          if (operacao === "*") { dadoMin = 0; dadoMax = 7; dado2Min = null; dado2Max = null; }
+          else { dadoMin = 0; dadoMax = 5; dado2Min = 1; dado2Max = 5; }
+        }
       } else {
         operacao = "?";
       }
@@ -211,29 +226,41 @@
       dezenaBase = ((ticksUs() % 8) + 1) * 10;
       valSecundaria = dezenaBase + 10;
     } else if (nivel === "4" && operacao === "/") {
+      // só tabuada: divisor e resultado de 1 a 10
       divBase = (ticksUs() % 10) + 1;
-      const quociente = (Math.floor(ticksUs() / 7) % 9) + 1;
+      const quociente = (Math.floor(ticksUs() / 7) % 10) + 1;
       valInicial = divBase * quociente;
+    } else if (nivel === "5") {
+      if (operacao === "*") valInicial = (ticksUs() % 19) + 2;                          // sorteio de 2 a 20
+      else valInicial = DIVIDENDOS_N5[Math.floor(ticksUs() / 3) % DIVIDENDOS_N5.length]; // dividendo
     }
 
     mostrarTelaRole();
   }
 
+  // Divide um divisor n em dois dados (faixas válidas de cada nível)
+  function dividirEmDados(n) {
+    if (nivel === "5") { const d2 = Math.min(7, n - 1); return [n - d2, d2]; }
+    const d2 = Math.min(5, Math.max(1, n));
+    return [n - d2, d2];
+  }
+
+  // Divisão exata: ajusta os dados para o divisor mais próximo que divide o dividendo
   function ajustarDivisorExato(d1, d2) {
+    const dMin = nivel === "5" ? 2 : 1, dMax = nivel === "5" ? 14 : 10;
+    const ok = (d) => d >= dMin && d <= dMax && valInicial % d === 0 &&
+      (nivel === "5" ? valInicial / d >= 2 : valInicial / d <= 10);
     const soma = d1 + d2;
-    if (soma > 0 && valInicial % soma === 0 && Math.floor(valInicial / soma) <= 99) return [d1, d2];
+    if (ok(soma)) return [d1, d2];
 
     const validos = [];
-    for (let d = 1; d <= 10; d++) {
-      if (valInicial % d === 0 && Math.floor(valInicial / d) <= 99) validos.push(d);
-    }
-    let melhor = divBase;
+    for (let d = dMin; d <= dMax; d++) if (ok(d)) validos.push(d);
+    let melhor = nivel === "5" ? divisoresN5(valInicial)[0] : divBase;
     if (validos.length) {
       melhor = validos[0];
       for (const d of validos) if (Math.abs(d - soma) < Math.abs(melhor - soma)) melhor = d;
     }
-    const novoD2 = Math.min(5, Math.max(1, melhor));
-    const novoD1 = melhor - novoD2;
+    const [novoD1, novoD2] = dividirEmDados(melhor);
     CB.setDados(novoD1, novoD2);
     return [novoD1, novoD2];
   }
@@ -296,27 +323,68 @@
   }
 
   /* ------------------------------------------------------------------
-     Modo escondido (99 + Confirmar no menu de níveis)
-     Símbolos especiais (× ÷ √ ³ ₅ °) são desenhados como caracteres 5x8 do LCD.
+     Níveis 6 e 7: questões com tempo (a resposta vale só de colocar os blocos
+     nos leitores, sem Confirmar). A barra na última fileira de pixels da 2ª
+     linha do LCD mostra o tempo. Caracteres especiais usados (máx. 8 na CGRAM
+     do HD44780): × ÷ √ ³ ₂ ₃ ₅ °
      ------------------------------------------------------------------ */
-  const TEMPO_QUESTAO_MS = 10000;
-  const QUESTOES_SECRETAS = [
-    ["17+16=", 33],
-    ["86-19=", 67],
-    ["12×7=", 84],
-    ["125÷5=", 25],
-    ["3^4=", 81],
-    ["³√64=", 4],
-    ["log₅625=", 4],
-    ["ln(1)=", 0],
-    ["sen(45°)×√2=", 1],
-    ["[3+7x]'=", 7],
-  ];
-  let segIdx = 0, segInicio = 0;
+  const TEMPO_N6_MS = 15000;
+  const TEMPO_N7_MS = 10000;
 
-  function mostrarQuestaoSecreta() {
+  // Nível 7: banco de 50 questões em 5 faixas de dificuldade (10 em cada).
+  // Sorteiam-se 2 de cada faixa, da mais fácil para a mais difícil = 10 questões.
+  const BANCO_N7 = [
+    [ // 1: contas de cabeça
+      ["17+16=", 33], ["86-19=", 67], ["25+48=", 73], ["94-37=", 57], ["38+29=", 67],
+      ["72-48=", 24], ["56+27=", 83], ["100-63=", 37], ["45+39=", 84], ["91-58=", 33],
+    ],
+    [ // 2: multiplicação e divisão
+      ["12×7=", 84], ["125÷5=", 25], ["13×6=", 78], ["15×5=", 75], ["14×7=", 98],
+      ["8×11=", 88], ["144÷12=", 12], ["96÷8=", 12], ["91÷7=", 13], ["17×4=", 68],
+    ],
+    [ // 3: potências e raízes
+      ["3^4=", 81], ["³√64=", 4], ["2^6=", 64], ["3^3=", 27], ["9^2=", 81],
+      ["7^2=", 49], ["√81=", 9], ["√144=", 12], ["³√27=", 3], ["³√125=", 5],
+    ],
+    [ // 4: logaritmos
+      ["log₅625=", 4], ["ln(1)=", 0], ["log₂64=", 6], ["log₂32=", 5], ["log₃81=", 4],
+      ["log₃27=", 3], ["log₅125=", 3], ["log(1000)=", 3], ["ln(e^5)=", 5], ["log₂1024=", 10],
+    ],
+    [ // 5: trigonometria e derivadas
+      ["sen(45°)×√2=", 1], ["[3+7x]'=", 7], ["[x^3]'(2)=", 12], ["[x^2]'(5)=", 10], ["[e^x]'(0)=", 1],
+      ["[sen x]'(0)=", 1], ["cos(60°)×50=", 25], ["sen(30°)×90=", 45], ["tg(45°)+9=", 10], ["[x^4]'(2)=", 32],
+    ],
+  ];
+  const aleatorio = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  function embaralhar(v) {
+    for (let i = v.length - 1; i > 0; i--) { const j = aleatorio(0, i); [v[i], v[j]] = [v[j], v[i]]; }
+    return v;
+  }
+  function sortearQuestoesN7() {
+    const q = [];
+    for (const faixa of BANCO_N7) {
+      const pool = [...faixa];
+      for (let k = 0; k < 2; k++) q.push(pool.splice(aleatorio(0, pool.length - 1), 1)[0]);
+    }
+    return q;
+  }
+  // Nível 6: 10 contas misturando + - × ÷ (3 somas, 3 subtrações, 2 multiplicações, 2 divisões)
+  function gerarQuestoesN6() {
+    return embaralhar(["+", "+", "+", "-", "-", "-", "×", "×", "÷", "÷"]).map((op) => {
+      let a, b, r;
+      if (op === "+") { a = aleatorio(12, 70); b = aleatorio(11, 99 - a); r = a + b; }
+      else if (op === "-") { a = aleatorio(30, 99); b = aleatorio(11, a - 10); r = a - b; }
+      else if (op === "×") { do { a = aleatorio(3, 15); b = aleatorio(3, 9); } while (a * b > 99); r = a * b; }
+      else { b = aleatorio(3, 12); r = aleatorio(3, 12); a = b * r; }
+      return [`${a}${op}${b}=`, r];
+    });
+  }
+
+  let desafio = [], segIdx = 0, segInicio = 0, segTempo = TEMPO_N7_MS;
+
+  function mostrarQuestaoTempo() {
     limparLeitores();
-    printLcd(QUESTOES_SECRETAS[segIdx][0], "");
+    printLcd(desafio[segIdx][0], "");
     lcd.barra(80);
     segInicio = performance.now();
   }
@@ -359,6 +427,16 @@
     }
     return n;
   }
+  const NOMES_NIVEIS = {
+    1: "Soma e Subtracao", 2: "Acumulativo", 3: "Caixa e Dezena", 4: "Tabuada",
+    5: "Numeros maiores", 6: "Misto cronometr.", 7: "Desafio mental",
+  };
+  // Nível escolhido: exatamente 1 bloco (de 1 a 7), na dezena ou na unidade; senão 0
+  function nivelLido() {
+    const [d, u] = CB.leitor.blocos();
+    const v = d !== null && u === null ? d : u !== null && d === null ? u : null;
+    return v !== null && v >= 1 && v <= 7 ? v : 0;
+  }
   const dicaMenu = () => dica("Coloque o bloco com o número da opção no leitor da unidade e clique em Confirmar.");
 
   async function iniciarModo(novoNivel, mensagem) {
@@ -386,13 +464,13 @@
         printLcd("Sair do jogo?");
         c.voltar = false;
         c.rolar = false;
-      } else if (estado === "SEGREDO_PRONTO" || estado === "SEGREDO") {
+      } else if (estado === "TEMPO") {
         limparLeitores();
         estado = "NIVEIS";
         ultimoNum = -1;
         c.voltar = false;
         c.confirmar = false;
-      } else if (["1", "2", "3", "4"].includes(estado)) {
+      } else if (["1", "2", "3", "4", "5", "6", "7"].includes(estado)) {
         limparLeitores();
         estado = "NIVEIS";
         ultimoNum = -1;
@@ -433,54 +511,53 @@
 
     // --- SELEÇÃO DE NÍVEL ---
     else if (estado === "NIVEIS") {
-      dicaMenu();
-      const n = numDisplay();
-      if (n !== ultimoNum) {
-        printLcd("Niveis:", TELAS_NIVEIS[n] || TELAS_NIVEIS[0]);
-        ultimoNum = n;
+      dica("Coloque o bloco do nível (1 a 7) em qualquer leitor e clique em Confirmar.");
+      const nv = nivelLido();
+      if (nv !== ultimoNum) {
+        if (nv === 0) printLcd("Selecione um", "nivel de 1 a 7");
+        else printLcd(`Nivel ${nv}`, NOMES_NIVEIS[nv]);
+        ultimoNum = nv;
       }
-      if (c.confirmar && n === 99) {
-        estado = "SEGREDO_PRONTO";
-        dica("Confirmar = começar. Voltar = menu.");
-        printLcd("    Pronto?     ", "");
+      if (c.confirmar && nv >= 1) {
+        estado = String(nv);
+        nivel = estado;
         await somConfirmar();
-        limparLeitores();
-      } else if (c.confirmar && n >= 1 && n <= 4) {
-        estado = String(n);
-        printLcd(`Nivel ${estado}`, "Selecionado!");
-        await somConfirmar();
-        await dormir(1000);
         limparLeitores();
         ultimoNum = -1;
+        if (nv === 6) { printLcd("   + - × ÷      ", "    Pronto?     "); dica("Confirmar = começar. Voltar = menu."); }
+        else if (nv === 7) { printLcd("    Pronto?     ", ""); dica("Confirmar = começar. Voltar = menu."); }
       }
     }
 
-    // --- MODO ESCONDIDO: "Pronto?" ---
-    else if (estado === "SEGREDO_PRONTO") {
+    // --- NÍVEIS 6 E 7: "Pronto?" ---
+    else if (estado === "6" || estado === "7") {
       if (c.confirmar) {
+        nivel = estado;
+        desafio = nivel === "6" ? gerarQuestoesN6() : sortearQuestoesN7();
+        segTempo = nivel === "6" ? TEMPO_N6_MS : TEMPO_N7_MS;
         segIdx = 0;
-        estado = "SEGREDO";
+        estado = "TEMPO";
         dica("Coloque a resposta nos leitores. Não precisa confirmar!");
-        mostrarQuestaoSecreta();
+        mostrarQuestaoTempo();
       }
     }
 
-    // --- MODO ESCONDIDO: questões com tempo ---
-    else if (estado === "SEGREDO") {
-      const restante = TEMPO_QUESTAO_MS - (performance.now() - segInicio);
-      const resp = QUESTOES_SECRETAS[segIdx][1];
+    // --- NÍVEIS 6 E 7: questões com tempo ---
+    else if (estado === "TEMPO") {
+      const restante = segTempo - (performance.now() - segInicio);
+      const resp = desafio[segIdx][1];
       if (valorLeitor() === resp) {
         lcd.barra(0);
         await somAcerto();
         segIdx += 1;
-        if (segIdx >= QUESTOES_SECRETAS.length) {
+        if (segIdx >= desafio.length) {
           estado = "FIM";
           dica("Confirmar ou Rolar = jogar de novo. Voltar = menu.");
           limparLeitores();
           printLcd("Parabens!!!", "Vc e incrivel!");
           await somVitoriaLonga();
         } else {
-          mostrarQuestaoSecreta();
+          mostrarQuestaoTempo();
         }
       } else if (restante <= 0) {
         limparLeitores();
@@ -489,7 +566,7 @@
         await dormir(2000);
         estado = "INICIO";
       } else {
-        lcd.barra((80 * restante) / TEMPO_QUESTAO_MS);
+        lcd.barra((80 * restante) / segTempo);
       }
     }
 
@@ -537,6 +614,7 @@
           dadoMin = 0; dadoMax = 6;
           dado2Min = null; dado2Max = null;
           caixaDisp = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+          somasInvalidas = new Set();
           msg = "Feche a Caixa";
         } else {
           modo = "DEZENA";
@@ -554,16 +632,23 @@
       }
     }
 
-    // --- NÍVEL 4 ---
-    else if (estado === "4") {
+    // --- NÍVEIS 4 E 5 ---
+    else if (estado === "4" || estado === "5") {
       dicaMenu();
       const n = desenharMenu(TELAS_NIVEL4, PADRAO_NIVEL4);
       if (c.confirmar && n >= 1 && n <= 3) {
+        const n5 = estado === "5";
         let msg;
-        if (n === 1) { modo = "MULT"; operacao = "*"; dadoMin = 0; dadoMax = 7; dado2Min = null; dado2Max = null; msg = "Modo Multiplic."; }
-        else if (n === 2) { modo = "DIVS"; operacao = "/"; dadoMin = 0; dadoMax = 5; dado2Min = 1; dado2Max = 5; msg = "Modo Divisao"; }
-        else { modo = "MISTO"; operacao = ""; dadoMin = 0; dadoMax = 7; dado2Min = null; dado2Max = null; msg = "Modo Misto"; }
-        await iniciarModo("4", msg);
+        // nível 4: dados 0-7 (×) e 0-5 + 1-5 (÷); nível 5: os dois dados de 1 a 7 (soma de 2 a 14)
+        const faixa = (mult) => {
+          if (n5) { dadoMin = 1; dadoMax = 7; dado2Min = 1; dado2Max = 7; }
+          else if (mult) { dadoMin = 0; dadoMax = 7; dado2Min = null; dado2Max = null; }
+          else { dadoMin = 0; dadoMax = 5; dado2Min = 1; dado2Max = 5; }
+        };
+        if (n === 1) { modo = "MULT"; operacao = "*"; faixa(true); msg = "Modo Multiplic."; }
+        else if (n === 2) { modo = "DIVS"; operacao = "/"; faixa(false); msg = "Modo Divisao"; }
+        else { modo = "MISTO"; operacao = ""; faixa(true); msg = "Modo Misto"; }
+        await iniciarModo(estado, msg);
         limparLeitores();
         prepararNovaRodada();
       }
@@ -608,7 +693,20 @@
             }
             respostaCerta = dado1 + dado2;
 
+            // Não repete uma soma inválida: se esta soma já deu "Role dnv" com as caixas
+            // atuais, troca os dados por outra soma que ainda não tinha saído inválida
+            if (!temJogadaCaixa(respostaCerta, caixaDisp) && somasInvalidas.has(respostaCerta)) {
+              const cand = [];
+              for (let a = 0; a <= 6; a++) for (let b = 0; b <= 6; b++) {
+                if (a + b >= 1 && !somasInvalidas.has(a + b)) cand.push([a, b]);
+              }
+              [dado1, dado2] = cand[ticksUs() % cand.length];
+              CB.setDados(dado1, dado2);
+              respostaCerta = dado1 + dado2;
+            }
+
             if (!temJogadaCaixa(respostaCerta, caixaDisp)) {
+              somasInvalidas.add(respostaCerta);
               atualizarLinha1(`${dado1} + ${dado2} = Role dnv`);
               await somErro();
               return;
@@ -617,11 +715,18 @@
             valInicial = dezenaBase + dado1 + dado2;
             respostaCerta = valSecundaria - valInicial;
           }
-        } else if (nivel === "4") {
-          if (operacao === "*") {
+        } else if (nivel === "4" || nivel === "5") {
+          if (operacao === "*" && nivel === "4") {
             valInicial = dado1;
             valSecundaria = dado2;
             respostaCerta = dado1 * dado2;
+          } else if (operacao === "*") {
+            // nível 5: 1º número sorteado (2 a 20), 2º vem dos dados (2 a 14); produto <= 99
+            let b = dado1 + dado2;
+            const maxB = Math.floor(99 / valInicial);
+            if (b > maxB) { b = maxB; [dado1, dado2] = dividirEmDados(b); CB.setDados(dado1, dado2); }
+            valSecundaria = b;
+            respostaCerta = valInicial * b;
           } else if (operacao === "/") {
             [dado1, dado2] = ajustarDivisorExato(dado1, dado2);
             valSecundaria = dado1 + dado2;
@@ -648,6 +753,7 @@
 
           if (jogadaValida) {
             caixaDisp = caixaDisp.filter((n) => !escolhidos.includes(n));
+            somasInvalidas = new Set();   // caixas mudaram: as somas inválidas valem de novo
             printLcd(`${dado1} + ${dado2} = ${escolhidos.join(" + ")}`, formatarCaixa(caixaDisp));
             await somAcerto();
             await dormir(1500);
@@ -672,7 +778,7 @@
         } else {
           const linhaResp = nivel === "3" && modo === "DEZENA"
             ? `${valInicial} + ${v} = ${valSecundaria}`
-            : `${valInicial} ${operacao} ${valSecundaria} = ${v}`;
+            : `${valInicial} ${sim(operacao)} ${valSecundaria} = ${v}`;
 
           if (v === respostaCerta) {
             printLcd(linhaResp, "Correto!");
@@ -740,5 +846,5 @@
   });
 
   // Auxiliar para testes automáticos
-  CB.dbg = () => ({ segIdx, estado, nivel, modo, operacao, respostaCerta, questao, acertos, erros, dado1, dado2, caixaDisp: [...caixaDisp] });
+  CB.dbg = () => ({ valInicial, valSecundaria, desafio, segIdx, somasInvalidas: [...somasInvalidas], estado, nivel, modo, operacao, respostaCerta, questao, acertos, erros, dado1, dado2, caixaDisp: [...caixaDisp] });
 })();
