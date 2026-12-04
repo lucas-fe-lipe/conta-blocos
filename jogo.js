@@ -111,6 +111,8 @@
   const SIM = { "+": "+", "-": "-", "*": "×", "/": "÷", "?": "?", "": "" };
   const sim = (o) => (o in SIM ? SIM[o] : o);
   const printLcd = (l1, l2 = "") => lcd.print(l1, l2);
+  // Centraliza na linha de 16 colunas; se sobrar espaço ímpar, a caixa extra fica antes do texto
+  const centro = (t) => " ".repeat(Math.ceil((16 - t.length) / 2)) + t;
   const atualizarLinha1 = (t) => lcd.linha1(t);
   const TEXTO_DESLIGADO = "Clique na chave à esquerda do aparelho para ligar.";
   const dica = (t) => { dicaEl.textContent = t; };
@@ -429,7 +431,7 @@
   }
   const NOMES_NIVEIS = {
     1: "Soma e Subtracao", 2: "Acumulativo", 3: "Caixa e Dezena", 4: "Tabuada",
-    5: "Numeros maiores", 6: "Misto cronometr.", 7: "Desafio mental",
+    5: "Tabuada 2", 6: "Contra o Tempo", 7: "Desafio Final",
   };
   // Nível escolhido: exatamente 1 bloco (de 1 a 7), na dezena ou na unidade; senão 0
   function nivelLido() {
@@ -485,7 +487,7 @@
     if (estado === "INICIO") {
       dica("");
       await somLigar();
-      printLcd("     Conta", "     Blocos");
+      printLcd(centro("Conta"), centro("Blocos"));
       await dormir(2000);
       estado = "NIVEIS";
       limparLeitores();
@@ -514,8 +516,8 @@
       dica("Coloque o bloco do nível (1 a 7) em qualquer leitor e clique em Confirmar.");
       const nv = nivelLido();
       if (nv !== ultimoNum) {
-        if (nv === 0) printLcd("Selecione um", "nivel de 1 a 7");
-        else printLcd(`Nivel ${nv}`, NOMES_NIVEIS[nv]);
+        if (nv === 0) printLcd(centro("Selecione um"), centro("nivel de 1 a 7"));
+        else printLcd(centro(`Nivel ${nv}`), centro(NOMES_NIVEIS[nv]));
         ultimoNum = nv;
       }
       if (c.confirmar && nv >= 1) {
@@ -524,8 +526,8 @@
         await somConfirmar();
         limparLeitores();
         ultimoNum = -1;
-        if (nv === 6) { printLcd("   + - × ÷      ", "    Pronto?     "); dica("Confirmar = começar. Voltar = menu."); }
-        else if (nv === 7) { printLcd("    Pronto?     ", ""); dica("Confirmar = começar. Voltar = menu."); }
+        if (nv === 6) { printLcd(centro("+ - × ÷"), centro("Pronto?")); dica("Confirmar = começar. Voltar = menu."); }
+        else if (nv === 7) { printLcd(centro("Pronto?"), ""); dica("Confirmar = começar. Voltar = menu."); }
       }
     }
 
@@ -554,14 +556,14 @@
           estado = "FIM";
           dica("Confirmar ou Rolar = jogar de novo. Voltar = menu.");
           limparLeitores();
-          printLcd("Parabens!!!", "Vc e incrivel!");
+          printLcd(centro("Parabens!!!"), centro("Vc e incrivel!"));
           await somVitoriaLonga();
         } else {
           mostrarQuestaoTempo();
         }
       } else if (restante <= 0) {
         limparLeitores();
-        printLcd("Nao foi dessa", "vez");
+        printLcd(centro("Nao foi dessa"), centro("vez"));
         await somErro();
         await dormir(2000);
         estado = "INICIO";

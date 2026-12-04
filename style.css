@@ -61,7 +61,7 @@ body.ligado #dica-ligar { display: none; }
   background: #2b2b2b; border-radius: 2px;
 }
 #lcd {
-  position: absolute; left: 8px; top: 21px; width: 359px; height: 87px;
+  position: absolute; left: 8px; top: 20px; width: 359px; height: 87px;
   background: #4472c4;
   display: grid; grid-template-columns: repeat(16, 1fr); grid-template-rows: 1fr 1fr;
   gap: 4px 3px; padding: 7px 6px;

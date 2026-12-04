@@ -12,7 +12,7 @@
   /* ---------- Ajuste de escala ----------
      Só a área útil do desenho é exibida (X0,Y0,LARG,ALT) e ela é ajustada para
      caber na largura E na altura da tela, sem precisar rolar. */
-  const X0 = 58, Y0 = 42, LARG = 1010, ALT = 590;
+  const X0 = 56, Y0 = 42, LARG = 1006, ALT = 590;
   const barraEl = document.getElementById("barra");
   const avisoEl = document.getElementById("dica-girar");
 
