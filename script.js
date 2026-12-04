@@ -12,14 +12,13 @@
   /* ---------- Ajuste de escala ----------
      Só a área útil do desenho é exibida (X0,Y0,LARG,ALT) e ela é ajustada para
      caber na largura E na altura da tela, sem precisar rolar. */
-  const X0 = 56, Y0 = 42, LARG = 1006, ALT = 590;
-  const barraEl = document.getElementById("barra");
-  const avisoEl = document.getElementById("dica-girar");
+  const X0 = 56, Y0 = 44, LARG = 1006, ALT = 531;
+    const avisoEl = document.getElementById("dica-girar");
 
   function ajustarEscala() {
     const larg = document.documentElement.clientWidth;
     const altTela = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-    const alt = altTela - barraEl.offsetHeight - avisoEl.offsetHeight - 6;
+    const alt = altTela - avisoEl.offsetHeight - 6;
     escala = Math.max(0.2, Math.min((larg - 8) / LARG, alt / ALT, 3));
     stage.style.transform = `scale(${escala}) translate(${-X0}px, ${-Y0}px)`;
     viewport.style.width = `${LARG * escala}px`;
